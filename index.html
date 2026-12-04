@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0876bd">
+<link rel="manifest" href="manifest.webmanifest">
+<title>東京鉄道 混雑の見える化</title>
+<style>
+:root{--blue:#0876bd;--navy:#063b68;--bg:#f3f6f8;--line:#dce4ea;--text:#17232d;--muted:#647582}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+header{background:linear-gradient(120deg,var(--navy),var(--blue));color:white;padding:calc(16px + env(safe-area-inset-top)) 18px 18px}
+.brand{font-size:12px;letter-spacing:.12em;opacity:.85}.heading{font-size:23px;font-weight:800;margin:6px 0}.sub{font-size:12px;opacity:.85}
+nav{display:flex;gap:7px;overflow:auto;padding:10px 12px;background:white;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+nav button{white-space:nowrap;border:0;border-radius:20px;padding:9px 14px;background:#edf3f7;color:#355064;font-weight:700}
+nav button.active{background:var(--blue);color:white}
+main{max-width:850px;margin:auto;padding:14px 13px 90px}
+.panel{background:white;border:1px solid var(--line);border-radius:15px;padding:15px;margin:0 0 13px;box-shadow:0 2px 8px #17384c0a}
+h2{font-size:16px;margin:0 0 12px}.muted{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{background:#f1f6fa;border-radius:11px;padding:12px}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{font-size:25px;color:var(--navy)}
+label{font-size:12px;font-weight:700;color:#526574;display:block;margin:9px 0 5px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #ccd8e0;border-radius:9px;background:white;font:inherit;font-size:14px;color:var(--text)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.btn{border:0;border-radius:9px;padding:11px 14px;background:var(--blue);color:white;font-weight:750;font-size:14px}.btn.secondary{background:#eaf2f7;color:#14537c}.btn.danger{background:#fff0ef;color:#a13b35}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.bar{height:10px;background:#e8edf1;border-radius:20px;overflow:hidden}.bar span{height:100%;display:block;border-radius:20px;background:var(--blue)}
+.record{border-top:1px solid var(--line);padding:11px 0}.record:first-child{border-top:0}.recordtop{display:flex;justify-content:space-between;gap:8px;font-weight:750}.pill{font-size:11px;background:#edf5fa;color:#17547b;border-radius:20px;padding:4px 8px;white-space:nowrap}
+.hidden{display:none!important}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}td,th{padding:9px 7px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{color:var(--muted)}
+footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1px solid var(--line);padding:8px 14px calc(8px + env(safe-area-inset-bottom));text-align:center;color:var(--muted);font-size:11px}
+.notice{background:#fff8e7;border:1px solid #f0dfb7;border-radius:10px;padding:10px;font-size:12px;color:#70521a;line-height:1.5}
+canvas{width:100%;height:180px}
+@media(min-width:650px){main{padding-top:22px}.grid.four{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="brand">TOKYO RAILWAY DATA</div><div class="heading">混雑の見える化</div><div class="sub">東京の鉄道路線を横断して、混雑データを検索・比較</div></header>
+<nav id="tabs">
+<button class="active" data-tab="home">概要</button><button data-tab="search">データ検索</button><button data-tab="analysis">混雑分析</button><button data-tab="import">データ取込</button><button data-tab="settings">路線設定</button>
+</nav>
+<main>
+<section id="home">
+<div class="panel"><h2>混雑状況ダッシュボード</h2><div class="grid four">
+<div class="metric"><small>登録データ</small><strong id="count">0</strong><small>件</small></div>
+<div class="metric"><small>登録路線</small><strong id="lines">0</strong><small>路線</small></div>
+<div class="metric"><small>平均混雑率</small><strong id="avg">—</strong><small>%</small></div>
+<div class="metric"><small>最大混雑率</small><strong id="max">—</strong><small>%</small></div></div></div>
+<div class="panel"><h2>混雑データを絞り込む</h2><div class="row"><div><label>路線</label><select id="homeLine"><option value="">すべて</option></select></div><div><label>日付</label><input id="homeDate" type="date"></div></div><div class="actions"><button class="btn" onclick="quickSearch()">この条件で検索</button></div></div>
+<div class="panel"><h2>最近登録されたデータ</h2><div id="recent" class="muted">まだデータがありません。CSVを取り込むか、データを追加してください。</div></div>
+<div class="notice">このアプリには混雑データ自体は付属していません。観測値やCSVを取り込んで使います。公式リアルタイム情報との自動連携ではありません。</div>
+</section>
+<section id="search" class="hidden">
+<div class="panel"><h2>データ検索</h2><div class="row"><div><label>路線</label><select id="sLine"><option value="">すべて</option></select></div><div><label>駅</label><input id="sStation" placeholder="例：長津田"></div></div>
+<div class="row"><div><label>日付</label><input id="sDate" type="date"></div><div><label>方向</label><select id="sDirection"><option value="">すべて</option><option>上り</option><option>下り</option><option>内回り</option><option>外回り</option></select></div></div>
+<div class="row"><div><label>時刻（開始）</label><input id="sFrom" type="time"></div><div><label>時刻（終了）</label><input id="sTo" type="time"></div></div>
+<div class="actions"><button class="btn" onclick="renderSearch()">検索</button><button class="btn secondary" onclick="resetSearch()">条件クリア</button><button class="btn secondary" onclick="exportCSV()">検索結果をCSV出力</button></div></div>
+<div class="panel"><h2>検索結果 <span class="muted" id="resultCount"></span></h2><div id="results"></div><div class="actions"><button class="btn secondary" id="more" onclick="nextPage()">次の100件</button></div></div>
+</section>
+<section id="analysis" class="hidden">
+<div class="panel"><h2>混雑分析</h2><div class="row"><div><label>集計単位</label><select id="aGroup"><option value="line">路線別</option><option value="station">駅別</option><option value="time">時刻別（1時間）</option><option value="day">曜日別</option></select></div><div><label>指標</label><select id="aMetric"><option value="percent">混雑率（%）</option><option value="points">混雑ポイント（p）</option></select></div></div><div class="actions"><button class="btn" onclick="renderAnalysis()">集計する</button></div><div id="analysisResult"></div></div>
+<div class="panel"><h2>混雑率の目安</h2><div id="legend"></div></div>
+</section>
+<section id="import" class="hidden">
+<div class="panel"><h2>CSV一括取込</h2><p class="muted">既存の記録形式に対応：date, daytype, line, station, time, direction, origin, destination, points, percent, level, car, memo</p>
+<label>CSVファイルを選択</label><input type="file" id="csvFile" accept=".csv,text/csv">
+<div class="actions"><button class="btn" onclick="importCSV()">CSVを取り込む</button><button class="btn secondary" onclick="downloadTemplate()">CSVテンプレート</button></div><p id="importStatus" class="muted"></p></div>
+<div class="panel"><h2>データを手入力</h2>
+<div class="row"><div><label>日付</label><input id="fDate" type="date"></div><div><label>曜日区分</label><select id="fDay"><option>平日</option><option>土休日</option><option>休日</option></select></div></div>
+<div class="row"><div><label>路線</label><input id="fLine" placeholder="例：田園都市線"></div><div><label>駅</label><input id="fStation" placeholder="例：長津田"></div></div>
+<div class="row"><div><label>時刻</label><input id="fTime" type="time"></div><div><label>方向</label><select id="fDir"><option>上り</option><option>下り</option><option>内回り</option><option>外回り</option></select></div></div>
+<div class="row"><div><label>混雑ポイント（p）</label><input id="fPoints" type="number" min="0" step="1"></div><div><label>混雑率（%）</label><input id="fPercent" type="number" min="0" step="1"></div></div>
+<div class="row"><div><label>行先</label><input id="fDest" placeholder="例：押上"></div><div><label>車両</label><input id="fCar" placeholder="例：10両 / 8号車"></div></div>
+<label>メモ</label><textarea id="fMemo" rows="2"></textarea><div class="actions"><button class="btn" onclick="addRecord()">データを追加</button></div></div>
+<div class="panel"><h2>データ管理</h2><p class="muted">保存件数が増えても検索時に全件を画面へ一度に描画しない設計です。</p><div class="actions"><button class="btn secondary" onclick="exportAll()">全データをバックアップ</button><button class="btn danger" onclick="clearAll()">全データ削除</button></div></div>
+</section>
+<section id="settings" class="hidden">
+<div class="panel"><h2>路線・事業者の管理</h2><p class="muted">路線名は自由に追加できます。東京のJR・私鉄・地下鉄・新交通・モノレール等を登録して横断検索できます。</p><label>路線名</label><input id="newLine" placeholder="例：東急田園都市線"><div class="actions"><button class="btn" onclick="addLine()">路線を追加</button></div><div id="lineList"></div></div>
+<div class="panel"><h2>データ保存について</h2><p class="muted">IndexedDBを使用し、データはこのブラウザ内に保存されます。ブラウザのデータ消去や端末変更に備えて、定期的にCSVバックアップを保存してください。</p></div>
+</section>
+</main><footer>東京鉄道 混雑の見える化 ・ 個人観測データ分析ツール</footer>
+<script>
+const DB='TokyoCrowdingDB', STORE='records', LSTORE='lines';let db, page=0, lastRows=[];
+const $=id=>document.getElementById(id);
+function openDB(){return new Promise((resolve,reject)=>{let r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{let d=r.result;if(!d.objectStoreNames.contains(STORE)){let s=d.createObjectStore(STORE,{keyPath:'id',autoIncrement:true});['date','line','station','time','direction'].forEach(k=>s.createIndex(k,k,{unique:false}));}if(!d.objectStoreNames.contains(LSTORE))d.createObjectStore(LSTORE,{keyPath:'name'});};r.onsuccess=()=>{db=r.result;resolve(db)};r.onerror=()=>reject(r.error)})}
+function tx(store,mode='readonly'){return db.transaction(store,mode).objectStore(store)}
+function allRecords(){return new Promise((res,rej)=>{let r=tx(STORE).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function addMany(rows){return new Promise((res,rej)=>{let t=db.transaction(STORE,'readwrite'),s=t.objectStore(STORE);rows.forEach(x=>s.add(x));t.oncomplete=()=>res(rows.length);t.onerror=()=>rej(t.error)})}
+function getLines(){return new Promise((res,rej)=>{let r=tx(LSTORE).getAll();r.onsuccess=()=>res(r.result.map(x=>x.name));r.onerror=()=>rej(r.error)})}
+async function refresh(){let rows=await allRecords(),lines=await getLines();rows.forEach(r=>{if(r.line&&!lines.includes(r.line))lines.push(r.line)});$('count').textContent=rows.length.toLocaleString();$('lines').textContent=lines.length;$('avg').textContent=rows.length?Math.round(rows.reduce((a,b)=>a+(+b.percent||0),0)/rows.length):'—';$('max').textContent=rows.length?Math.max(...rows.map(x=>+x.percent||0)):'—';for(let id of ['homeLine','sLine']){let v=$(id).value;$(id).innerHTML='<option value="">すべて</option>'+lines.sort().map(x=>`<option>${esc(x)}</option>`).join('');$(id).value=v}
+$('recent').innerHTML=rows.length?rows.slice(-6).reverse().map(recordHTML).join(''):'まだデータがありません。CSVを取り込むか、データを追加してください。';$('lineList').innerHTML=lines.sort().map(x=>`<div class="record">${esc(x)}</div>`).join('')}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function recordHTML(r){return `<div class="record"><div class="recordtop"><span>${esc(r.line)} ・ ${esc(r.station)}</span><span class="pill">${esc(r.percent||'—')}%</span></div><div class="muted">${esc(r.date)} ${esc(r.time)} / ${esc(r.direction)} / ${esc(r.destination||'')} ${r.car?' / '+esc(r.car):''}</div></div>`}
+function showTab(tab){document.querySelectorAll('main section').forEach(x=>x.classList.toggle('hidden',x.id!==tab));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));if(tab==='search')renderSearch();if(tab==='analysis')renderAnalysis()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function quickSearch(){$('sLine').value=$('homeLine').value;$('sDate').value=$('homeDate').value;showTab('search');renderSearch()}
+function filtered(rows){let line=$('sLine').value,st=$('sStation').value.trim(),date=$('sDate').value,dir=$('sDirection').value,from=$('sFrom').value,to=$('sTo').value;return rows.filter(r=>(!line||r.line===line)&&(!st||String(r.station||'').includes(st))&&(!date||r.date===date)&&(!dir||r.direction===dir)&&(!from||r.time>=from)&&(!to||r.time<=to)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))}
+async function renderSearch(){let rows=filtered(await allRecords());lastRows=rows;page=0;drawPage()}
+function drawPage(){let chunk=lastRows.slice(page*100,(page+1)*100);$('resultCount').textContent=`${lastRows.length.toLocaleString()}件中 ${(page*100+1).toLocaleString()}〜${Math.min((page+1)*100,lastRows.length).toLocaleString()}件`; $('results').innerHTML=chunk.length?chunk.map(recordHTML).join(''):'該当するデータがありません。';$('more').classList.toggle('hidden',(page+1)*100>=lastRows.length)}
+function nextPage(){page++;drawPage()}
+function resetSearch(){['sLine','sStation','sDate','sDirection','sFrom','sTo'].forEach(x=>$(x).value='');renderSearch()}
+function csvParse(text){let rows=[],row=[],v='',q=false;for(let i=0;i<text.length;i++){let c=text[i];if(c==='"'&&q&&text[i+1]==='"'){v+='"';i++}else if(c==='"')q=!q;else if(c===','&&!q){row.push(v);v=''}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&text[i+1]==='\n')i++;row.push(v);if(row.some(x=>x!==''))rows.push(row);row=[];v=''}else v+=c}row.push(v);if(row.some(x=>x!==''))rows.push(row);return rows}
+async function importCSV(){let f=$('csvFile').files[0];if(!f){$('importStatus').textContent='CSVファイルを選択してください';return}let text=await f.text();if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);let rows=csvParse(text),head=rows.shift().map(x=>x.trim());let parsed=rows.map(a=>Object.fromEntries(head.map((h,i)=>[h,a[i]??'']))).filter(x=>x.line&&x.station).map(x=>({...x,points:+x.points||0,percent:+x.percent||0,level:+x.level||0}));if(!parsed.length){$('importStatus').textContent='読み込める行がありません。列名を確認してください。';return}await addMany(parsed);$('importStatus').textContent=`${parsed.length.toLocaleString()}件を取り込みました。`;await refresh()}
+async function addRecord(){let r={date:$('fDate').value,daytype:$('fDay').value,line:$('fLine').value.trim(),station:$('fStation').value.trim(),time:$('fTime').value,direction:$('fDir').value,origin:'',destination:$('fDest').value,points:+$('fPoints').value||0,percent:+$('fPercent').value||0,level:0,car:$('fCar').value,memo:$('fMemo').value};if(!r.date||!r.line||!r.station){alert('日付・路線・駅を入力してください');return}await addMany([r]);$('importStatus').textContent='データを追加しました';await refresh()}
+function csvEscape(v){let s=String(v??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function download(name,content,type='text/csv;charset=utf-8'){let a=document.createElement('a'),u=URL.createObjectURL(new Blob(['\uFEFF'+content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+async function exportRows(rows,name){let keys=['date','daytype','line','station','time','direction','origin','destination','points','percent','level','car','memo'];download(name,[keys.join(','),...rows.map(r=>keys.map(k=>csvEscape(r[k])).join(','))].join('\r\n'))}
+async function exportCSV(){await exportRows(lastRows,'crowding_search.csv')}
+async function exportAll(){await exportRows(await allRecords(),'crowding_backup.csv')}
+function downloadTemplate(){download('crowding_template.csv','date,daytype,line,station,time,direction,origin,destination,points,percent,level,car,memo\r\n2026-12-04,平日,田園都市線,長津田,07:37,上り,長津田,押上,130,84,3,10両,')}
+async function addLine(){let n=$('newLine').value.trim();if(!n)return;await new Promise((res,rej)=>{let r=tx(LSTORE,'readwrite').put({name:n});r.onsuccess=res;r.onerror=()=>rej(r.error)});$('newLine').value='';refresh()}
+async function clearAll(){if(!confirm('登録した全データを削除します。CSVバックアップはありますか？'))return;await new Promise(res=>{let t=db.transaction([STORE,LSTORE],'readwrite');t.objectStore(STORE).clear();t.objectStore(LSTORE).clear();t.oncomplete=res});refresh()}
+async function renderAnalysis(){let rows=await allRecords(),group=$('aGroup').value,metric=$('aMetric').value,map={};rows.forEach(r=>{let k=group==='line'?r.line:group==='station'?r.station:group==='time'?(r.time||'').slice(0,2)+':00':r.daytype;let v=+r[metric]||0;(map[k]??=[]).push(v)});let data=Object.entries(map).map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length,a.length]).sort((a,b)=>b[1]-a[1]);$('analysisResult').innerHTML=data.length?`<div class="muted">平均値・件数（最大30項目）</div>`+data.slice(0,30).map(([k,v,n])=>`<div class="record"><div class="recordtop"><span>${esc(k||'未設定')}</span><span>${v.toFixed(1)} ${metric==='percent'?'%':'p'}</span></div><div class="bar"><span style="width:${Math.min(100,v/(metric==='percent'?200:200)*100)}%"></span></div><div class="muted">${n.toLocaleString()}件</div></div>`).join(''):'集計できるデータがありません。'}
+$('legend').innerHTML=[['0～50%', '#a8d8f0'],['50～100%','#66b8e2'],['100～150%','#f4d35e'],['150～200%','#f29e4c'],['200%以上','#d95d5d']].map(x=>`<div class="record"><span class="pill" style="background:${x[1]}">${x[0]}</span></div>`).join('');
+$('fDate').value=new Date().toISOString().slice(0,10);
+openDB().then(refresh).catch(e=>alert('データベースを開けませんでした：'+e));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
